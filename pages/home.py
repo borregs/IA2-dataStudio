@@ -1,5 +1,27 @@
 import streamlit as st
 
+import streamlit as st
+
+st.markdown(
+    """
+    <style>
+    * {
+      font-size: clamp(0.82rem, 0.25vw + 0.78rem, 0.96rem);
+    }div[data-testid="stAppViewBlockContainer"],
+     div[data-testid="stVerticalBlockBorderWrapper"] {
+        padding-inline: clamp(0.75rem, 2.5vw, 2.5rem);
+        padding-block: clamp(0.5rem, 1.5vw, 1.5rem);
+    }
+    div.ae-card {
+  padding: clamp(0.75rem, 1.5vw, 1.5rem);
+  border-radius: clamp(8px, 1vw, 16px);
+  gap: clamp(0.5rem, 1vw, 1rem);
+}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("🗺️ Data Studio — Index & Sitemap")
 st.caption("Select a dashboard below or use the sidebar navigation.")
 
