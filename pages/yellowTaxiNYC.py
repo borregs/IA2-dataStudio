@@ -89,7 +89,7 @@ parquet_files = sorted(glob.glob("*.parquet"))
 default_file = parquet_files[0] if parquet_files else "./data/yellow_tripdata_2026-01.parquet"
 
 st.sidebar.header("Parquet Pipeline Controls")
-file_path = st.sidebar.text_input("Parquet File Path", value=default_file)
+file_path = st.sidebar.text_input("Parquet File Path", value=default_file, disabled=True)
 
 try:
     df_base = load_parquet_data(file_path)
