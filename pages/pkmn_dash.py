@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 from datetime import datetime
@@ -6,6 +7,11 @@ import pandas as pd
 import pillow_avif
 from PIL import Image, ImageOps, UnidentifiedImageError
 import streamlit as st
+import sys
+
+PAGES_DIR = Path(__file__).resolve().parent
+if str(PAGES_DIR) not in sys.path:
+    sys.path.insert(0, str(PAGES_DIR))
 
 from inference_service import PokemonInferenceEngine
 
@@ -16,10 +22,11 @@ LABELS_PATH = BASE_DIR.parent / "data" / "pkmn" / "prepared" / "labels.json"
 METRICS_PATH = BASE_DIR.parent / "artifacts" / "test_metrics.json"
 HISTORY_PATH = BASE_DIR.parent / "artifacts" / "history.json"
 POKEDEX_PATH = BASE_DIR.parent / "data" / "pkmn" / "prepared" / "pokedex_meta.json"
+POKEDEX_ES_PATH = BASE_DIR.parent / "data" / "pkmn" / "prepared" / "pokedex_metaES.json"
 EXAMPLES_DIR = BASE_DIR.parent / "data" / "pkmn" / "examples"
 
-# Built-in fallback entries so the Pokédex card renders immediately before pokedex_meta.json is populated
-FALLBACK_POKEDEX_META = {
+# Built-in fallback entries so the Pokédex card renders immediately before JSON files are populated
+FALLBACK_POKEDEX_EN = {
     "Bulbasaur": {
         "dex_number": 1,
         "types": ["Grass", "Poison"],
@@ -70,6 +77,57 @@ FALLBACK_POKEDEX_META = {
     },
 }
 
+FALLBACK_POKEDEX_ES = {
+    "Bulbasaur": {
+        "dex_number": 1,
+        "types": ["Planta", "Veneno"],
+        "category": "Pokémon Semilla",
+        "notes": "Una rara semilla fue plantada en su lomo al nacer. La planta brota y crece con este Pokémon.",
+    },
+    "Charmander": {
+        "dex_number": 4,
+        "types": ["Fuego"],
+        "category": "Pokémon Lagarto",
+        "notes": "Desde que nace, una llama arde en la punta de su cola. Su vida terminaría si la llama se apagara.",
+    },
+    "Squirtle": {
+        "dex_number": 7,
+        "types": ["Agua"],
+        "category": "Pokémon Tortugita",
+        "notes": "Cuando retrae su largo cuello dentro del caparazón, lanza agua con gran fuerza.",
+    },
+    "Pikachu": {
+        "dex_number": 25,
+        "types": ["Eléctrico"],
+        "category": "Pokémon Ratón",
+        "notes": "Los Pikachu que generan mucha electricidad tienen bolsas en las mejillas muy suaves y elásticas.",
+    },
+    "Poliwag": {
+        "dex_number": 60,
+        "types": ["Agua"],
+        "category": "Pokémon Renacuajo",
+        "notes": "Para Poliwag es más fácil nadar que caminar. El espiral de su vientre es parte de sus órganos visibles.",
+    },
+    "Poliwhirl": {
+        "dex_number": 61,
+        "types": ["Agua"],
+        "category": "Pokémon Renacuajo",
+        "notes": "Tiene dos patas bien desarrolladas. Aunque puede vivir en tierra, prefiere estar bajo el agua.",
+    },
+    "Poliwrath": {
+        "dex_number": 62,
+        "types": ["Agua", "Lucha"],
+        "category": "Pokémon Renacuajo",
+        "notes": "Su cuerpo es puro músculo. Al nadar por mares fríos, usa sus brazos para romper bloques de hielo.",
+    },
+    "Venusaur": {
+        "dex_number": 3,
+        "types": ["Planta", "Veneno"],
+        "category": "Pokémon Semilla",
+        "notes": "Su flor florece al absorber energía solar. Se mantiene en movimiento buscando la luz del sol.",
+    },
+}
+
 st.set_page_config(
     page_title="Gen 1 Pokédex Classifier",
     page_icon="⚡",
@@ -89,6 +147,23 @@ def load_image_safely(raw_bytes: bytes, filename: str = "upload") -> tuple[Image
         )
 
 
+def _image_to_data_uri(img: Image.Image, size: tuple[int, int] = (64, 64)) -> str:
+    thumb = img.copy()
+    thumb.thumbnail(size, Image.Resampling.BILINEAR)
+    buf = io.BytesIO()
+    thumb.save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/png;base64,{b64}"
+
+
+def _merge_fallback(base_fallback: dict, loaded: dict) -> dict:
+    merged = dict(base_fallback)
+    for label, entry in (loaded or {}).items():
+        if isinstance(entry, dict):
+            merged[label] = {**merged.get(label, {}), **entry}
+    return merged
+
+
 @st.cache_resource
 def load_engine(
     model_file: str,
@@ -96,6 +171,7 @@ def load_engine(
     metrics_file: str,
     history_file: str,
     pokedex_file: str,
+    pokedex_es_file: str,
 ) -> PokemonInferenceEngine:
     engine = PokemonInferenceEngine(
         model_path=model_file,
@@ -103,17 +179,16 @@ def load_engine(
         metrics_path=metrics_file,
         history_path=history_file,
         pokedex_path=pokedex_file,
+        pokedex_es_path=pokedex_es_file,
     )
-    merged = dict(FALLBACK_POKEDEX_META)
-    for label, entry in (engine.pokedex_meta or {}).items():
-        merged[label] = {**merged.get(label, {}), **entry}
-    engine.pokedex_meta = merged
+    engine.pokedex_meta_en = _merge_fallback(FALLBACK_POKEDEX_EN, engine.pokedex_meta_en)
+    engine.pokedex_meta_es = _merge_fallback(FALLBACK_POKEDEX_ES, engine.pokedex_meta_es)
     return engine
 
 
 @st.cache_data(show_spinner=False)
-def load_example_samples(splits_csv: str, examples_dir: str, count: int = 6) -> list[dict]:
-    """Collect a small set of sample images from splits.csv (test/val) or an examples folder."""
+def load_example_samples(splits_csv: str, examples_dir: str, count: int = 8) -> list[dict]:
+    """Collect sample images from splits.csv (test/val) or an examples folder."""
     samples: list[dict] = []
     seen_paths: set[str] = set()
 
@@ -162,12 +237,30 @@ def init_session_state() -> None:
     if "last_upload_signature" not in st.session_state:
         st.session_state.last_upload_signature = None
 
+    hub_lang = str(st.session_state.get("lang", "es")).lower()
+    default_dex_lang = "ES" if hub_lang.startswith("es") else "EN"
+
+    if "dex_lang" not in st.session_state:
+        st.session_state.dex_lang = default_dex_lang
+    elif st.session_state.get("_last_hub_lang") != hub_lang:
+        st.session_state.dex_lang = default_dex_lang
+
+    st.session_state["_last_hub_lang"] = hub_lang
+
 
 init_session_state()
 
 # Sidebar telemetry & controls
 with st.sidebar:
     st.header("Inference Controls")
+    lang_choice = st.radio(
+        "Pokédex Language",
+        options=["EN", "ES"],
+        horizontal=True,
+        key="dex_lang",
+    )
+    lang_code = "es" if lang_choice == "ES" else "en"
+
     top_k = st.slider("Top-K Predictions", min_value=1, max_value=10, value=5)
     low_conf_threshold = st.slider(
         "Low-Confidence Warning Threshold",
@@ -203,9 +296,11 @@ engine = load_engine(
     str(METRICS_PATH),
     str(HISTORY_PATH),
     str(POKEDEX_PATH),
+    str(POKEDEX_ES_PATH),
 )
+engine.pokedex_meta = engine.get_pokedex_meta(lang_code)
 
-examples = load_example_samples(str(SPLITS_PATH), str(EXAMPLES_DIR), count=6)
+examples = load_example_samples(str(SPLITS_PATH), str(EXAMPLES_DIR), count=8)
 
 tab_classify, tab_metrics, tab_log = st.tabs(["Classifier & Telemetry", "Model Metrics", "Session Log"])
 
@@ -230,21 +325,39 @@ with tab_classify:
                 else:
                     set_active_image(parsed_img, uploaded_file.name, source_type="upload")
 
-        st.caption("Upload an image or click an example below:")
+        # Single-row horizontally scrollable thumbnail strip + inline button strip
+        st.caption("Upload an image or select an example (scroll horizontally if needed):")
         if examples:
-            cols = st.columns(min(len(examples), 3))
-            for idx, sample in enumerate(examples):
-                with cols[idx % len(cols)]:
-                    thumb, _ = load_image_safely(Path(sample["path"]).read_bytes(), sample["name"])
-                    if thumb is not None:
-                        st.image(thumb, use_container_width=True)
-                    if st.button(
-                        sample["label"],
-                        key=f"example_btn_{idx}",
-                        use_container_width=True,
-                    ):
-                        st.session_state.last_upload_signature = None
-                        if thumb is not None:
+            loaded_examples: list[tuple[dict, Image.Image]] = []
+            for sample in examples:
+                thumb, _ = load_image_safely(Path(sample["path"]).read_bytes(), sample["name"])
+                if thumb is not None:
+                    loaded_examples.append((sample, thumb))
+
+            if loaded_examples:
+                thumb_cards_html = "".join(
+                    f'<div style="flex: 0 0 auto; width: 64px; text-align: center;">'
+                    f'<img src="{_image_to_data_uri(thumb, (64, 64))}" '
+                    f'style="width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(128,128,128,0.35);" />'
+                    f'</div>'
+                    for _, thumb in loaded_examples
+                )
+                st.html(
+                    f'<div style="display: flex; flex-direction: row; flex-wrap: nowrap; '
+                    f'overflow-x: auto; gap: 8px; padding-bottom: 6px; align-items: center;">'
+                    f'{thumb_cards_html}'
+                    f'</div>'
+                )
+
+                btn_cols = st.columns(len(loaded_examples))
+                for idx, (sample, thumb) in enumerate(loaded_examples):
+                    with btn_cols[idx]:
+                        if st.button(
+                            sample["label"],
+                            key=f"example_btn_{idx}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.last_upload_signature = None
                             set_active_image(thumb, sample["name"], source_type="example")
                             upload_error = None
         else:
@@ -266,6 +379,7 @@ with tab_classify:
                     image=active_image,
                     top_k=top_k,
                     low_conf_threshold=low_conf_threshold,
+                    lang=lang_code,
                 )
                 st.session_state.last_result = result
                 st.session_state.last_filename = active_filename
@@ -298,7 +412,11 @@ with tab_classify:
                 )
 
             top1_candidate = last_result["top_k"][0]
-            top1_meta = top1_candidate.get("meta") or engine.pokedex_meta.get(top1_candidate["label"], {})
+            top1_label = top1_candidate["label"]
+            active_meta_dict = engine.get_pokedex_meta(lang_code)
+            top1_meta = active_meta_dict.get(top1_label, {})
+            meta_file_hint = "pokedex_metaES.json" if lang_code == "es" else "pokedex_meta.json"
+
             with st.container(border=True):
                 raw_dex = top1_meta.get("dex_number")
                 dex_str = (
@@ -308,14 +426,18 @@ with tab_classify:
                 )
                 types_list = top1_meta.get("types") or []
                 types_str = " / ".join(types_list) if types_list else "—"
-                category_str = top1_meta.get("category") or "Gen 1 Pokémon"
+                category_str = top1_meta.get("category") or (
+                    "Pokémon de Gen 1" if lang_code == "es" else "Gen 1 Pokémon"
+                )
                 notes_str = (
                     top1_meta.get("notes")
-                    or "Add custom entries in `pokedex_meta.json` to enrich Pokédex details."
+                    or f"Add entries in `{meta_file_hint}` to enrich Pokédex details."
                 )
+                type_label = "Tipo" if lang_code == "es" else "Type"
+                class_label = "Clasificación" if lang_code == "es" else "Classification"
 
-                st.markdown(f"### {top1_candidate['label']} `{dex_str}`")
-                st.markdown(f"**Type:** {types_str} · **Classification:** {category_str}")
+                st.markdown(f"### {top1_label} `{dex_str}`")
+                st.markdown(f"**{type_label}:** {types_str} · **{class_label}:** {category_str}")
                 st.write(notes_str)
 
             st.subheader(f"Top-{top_k} Probabilities")

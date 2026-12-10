@@ -50,6 +50,7 @@ class PokemonInferenceEngine:
         metrics_path: str | None = None,
         history_path: str | None = None,
         pokedex_path: str | None = None,
+        pokedex_es_path: str | None = None,
         image_size: tuple[int, int] = (224, 224),
     ) -> None:
         self.model_path = Path(model_path)
@@ -62,7 +63,14 @@ class PokemonInferenceEngine:
         self.labels = _parse_labels(raw_labels)
         self.test_metrics = self._load_json(metrics_path)
         self.history = self._load_json(history_path)
-        self.pokedex_meta = self._load_json(pokedex_path)
+        self.pokedex_meta_en = self._load_json(pokedex_path)
+        self.pokedex_meta_es = self._load_json(pokedex_es_path)
+        self.pokedex_meta = self.pokedex_meta_en
+
+    def get_pokedex_meta(self, lang: str = "en") -> dict:
+        if lang.lower().startswith("es"):
+            return self.pokedex_meta_es
+        return self.pokedex_meta_en
 
     @staticmethod
     def _load_json(file_path: str | None) -> dict:
@@ -85,6 +93,7 @@ class PokemonInferenceEngine:
         image: Image.Image,
         top_k: int = 5,
         low_conf_threshold: float = 0.50,
+        lang: str = "en",
     ) -> dict:
         t0 = time.perf_counter()
         batch = self._preprocess(image)
@@ -99,6 +108,7 @@ class PokemonInferenceEngine:
         )
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
+        active_meta = self.get_pokedex_meta(lang)
         num_labels = len(self.labels)
         num_probs = len(probs)
         k = max(1, min(int(top_k), num_probs))
@@ -114,7 +124,7 @@ class PokemonInferenceEngine:
                     "rank": rank_num,
                     "label": label,
                     "confidence": conf,
-                    "meta": self.pokedex_meta.get(label, {}),
+                    "meta": active_meta.get(label, {}),
                 }
             )
 

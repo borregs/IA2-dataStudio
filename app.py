@@ -253,6 +253,12 @@ tumor_page = st.Page(
     icon="🧠",
     url_path="tumores",
 )
+pokedex_page = st.Page(
+    "pages/pkmn_dash.py",
+    title="Pokédex Gen 1 (Vision)" if is_es else "Gen 1 Pokédex Vision",
+    icon="⚡",
+    url_path="pokedex",
+)
 
 st.session_state["nav_pages"] = {
     "uber": uber_page,
@@ -260,12 +266,20 @@ st.session_state["nav_pages"] = {
     "food": food_page,
     "taxi": yelo_taxi,
     "tumors": tumor_page,
+    "pokedex": pokedex_page,
 }
 
 pg = st.navigation(
     {
         ("General" if is_es else "Overview"): [sitemap_page],
-        ("Tableros" if is_es else "Dashboards"): [uber_page, cfpb_page, food_page, yelo_taxi,tumor_page],
+        ("Tableros" if is_es else "Dashboards"): [
+            uber_page,
+            cfpb_page,
+            food_page,
+            yelo_taxi,
+            tumor_page,
+            pokedex_page,
+        ],
     }
 )
 

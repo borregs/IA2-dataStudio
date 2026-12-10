@@ -1,0 +1,67 @@
+{
+  "test_loss": 1.1255769729614258,
+  "test_top1_acc": 0.8493150472640991,
+  "test_top3_acc": 0.9412915706634521,
+  "top_confusions": [
+    {
+      "pair": "Poliwhirl -> Poliwrath",
+      "count": 3
+    },
+    {
+      "pair": "Machoke -> Machamp",
+      "count": 3
+    },
+    {
+      "pair": "Golbat -> Aerodactyl",
+      "count": 2
+    },
+    {
+      "pair": "Abra -> Hypno",
+      "count": 2
+    },
+    {
+      "pair": "Dewgong -> Seel",
+      "count": 2
+    },
+    {
+      "pair": "Dragonair -> Dratini",
+      "count": 2
+    },
+    {
+      "pair": "Krabby -> Kingler",
+      "count": 2
+    },
+    {
+      "pair": "Geodude -> Machamp",
+      "count": 1
+    },
+    {
+      "pair": "Alolan Sandslash -> Kabutops",
+      "count": 1
+    },
+    {
+      "pair": "Magmar -> Spearow",
+      "count": 1
+    },
+    {
+      "pair": "Venusaur -> Ivysaur",
+      "count": 1
+    },
+    {
+      "pair": "Growlithe -> Kakuna",
+      "count": 1
+    },
+    {
+      "pair": "Parasect -> Kabutops",
+      "count": 1
+    },
+    {
+      "pair": "Exeggcute -> Dugtrio",
+      "count": 1
+    },
+    {
+      "pair": "Dugtrio -> Vulpix",
+      "count": 1
+    }
+  ]
+}
